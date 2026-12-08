@@ -81,13 +81,14 @@ document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>sb.auth.signInWit
 $("mail").onclick=async()=>{const{error}=await sb.auth.signInWithOtp({email:$("em").value,options:{emailRedirectTo:location.origin+location.pathname}});$("ams").textContent=error?error.message:"Check your inbox for the login link."};
 document.querySelectorAll("[data-l]").forEach(b=>b.onclick=async()=>{const{error}=await sb.auth.linkIdentity({provider:b.dataset.l,options:{redirectTo:location.origin+location.pathname}});if(error)$("acs").textContent=error.message});
 $("out").onclick=()=>sb.auth.signOut();
-sb.auth.onAuthStateChange((_e,s)=>{me=s?.user||null;boot()});
+sb.auth.onAuthStateChange((_e,s)=>{me=s?.user||null;setTimeout(boot,0)});
+if(location.protocol==="file:")document.body.insertAdjacentHTML("afterbegin",'<div class="note" style="margin:0;border-radius:0">FormFlow must be opened through a web server (for example http://localhost:5500), not by double-clicking index.html. Login will not work from a file.</div>');
 window.addEventListener("message",e=>{if(e.origin===location.origin&&e.data?.type==="formflow-ext"){pend=e.data.payload;if(booted)runPending()}});
 async function boot(){$("auth").hidden=!!me;$("app").hidden=!me;if(!me){booted=false;return}
  const[{data:p},{data:f},{data:b}]=await Promise.all([sb.from("profiles").select("*").maybeSingle(),sb.from("forms").select("*"),sb.from("opportunities").select("*")]);
  prof=p;forms=f||[];board=b||[];booted=true;$("post").hidden=prof?.role!=="admin";
  $("ids").innerHTML=(me.identities||[]).map(i=>`• ${esc(i.provider)}: ${esc(i.identity_data?.email||"")}`).join("<br>");render();runPending()}
-function runPending(){if(pend){const p=pend;pend=null;extract({url:p.url,text:p.text})}}
+function runPending(){if(pend){const p=pend;pend=null;history.replaceState(null,"",location.pathname);extract({text:p.text},p.url)}}
 
 // ---- views
 function dueTxt(f){if(!f.deadline)return"";const d=days(f.deadline);
@@ -117,16 +118,17 @@ $("q").oninput=$("fs").oninput=render;$("pm").onclick=()=>{cm.setMonth(cm.getMon
 document.querySelectorAll(".x").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 
 // ---- add: extract, then review
-$("add").onclick=()=>{$("a-st").textContent="";$("d1").showModal()};
+$("add").onclick=()=>{$("a-st").textContent="";$("a-url").value=$("a-tx").value="";$("a-im").value="";$("d1").showModal()};
 const b64=f=>new Promise(r=>{const x=new FileReader();x.onload=()=>r(x.result.split(",")[1]);x.readAsDataURL(f)});
 $("a-go").onclick=async()=>{const url=$("a-url").value.trim(),text=$("a-tx").value.trim(),im=$("a-im").files[0];
  if(!url&&!text&&!im){$("a-st").textContent="Add a link, some text or a screenshot.";return}
  const body={url,text};if(im){body.image=await b64(im);body.mediaType=im.type}await extract(body)};
-async function extract(body){$("d1").open||$("d1").showModal();$("a-st").textContent="Reading the form…";$("a-go").disabled=true;
- const{data,error}=await sb.functions.invoke("extract",{body});$("a-go").disabled=false;
- if(error||data?.error){$("a-st").textContent=data?.error||"Something went wrong. Try again.";return}
+async function extract(body,link=body.url||""){$("d1").open||$("d1").showModal();$("a-st").textContent="Reading the form…";$("a-go").disabled=true;
+ let data,error;try{({data,error}=await sb.functions.invoke("extract",{body}))}catch(e){error=e}$("a-go").disabled=false;
+ if(error&&!data){try{data=await error.context.json()}catch{}}
+ if(error||data?.error){$("a-st").textContent=data?.error||error?.message||"Something went wrong. Try again.";return}
  if(data.needs_login){$("a-st").textContent="This form needs sign-in, so a link can’t be read. Use the FormFlow browser extension on the form page, or paste its text or upload a screenshot.";return}
- const r=data.result;$("d1").close();openEditor({title:r.title,org:r.organization,category:r.category,link:body.url||"",deadline:r.deadline,event_date:r.eventDate,eligibility:r.eligibility,docs:(r.documents||[]).map(t=>({t,d:false}))},"review")}
+ const r=data.result;$("d1").close();openEditor({title:r.title,org:r.organization,category:r.category,link,deadline:r.deadline,event_date:r.eventDate,eligibility:r.eligibility,docs:(r.documents||[]).map(t=>({t,d:false}))},"review")}
 
 // ---- editor (review for new, edit for saved, board for admins)
 function openEditor(o,m){cur=o;mode=m;docs=(o.docs||[]).map(d=>({...d}));
@@ -143,14 +145,14 @@ $("ok").onclick=async()=>{const title=$("f-ti").value.trim();if(!title){$("f-ti"
  const tbl=mode==="board"?"opportunities":"forms";if(mode!=="board"){row.status=$("f-st").value;row.reminder=+$("f-rm").value}
  const q=cur.id?sb.from(tbl).update(row).eq("id",cur.id):sb.from(tbl).insert(row);const{error}=await q;
  if(error){alert(error.message);return}$("d2").close();boot()};
-$("del").onclick=async()=>{if(!confirm("Delete this permanently?"))return;await sb.from(mode==="board"?"opportunities":"forms").delete().eq("id",cur.id);$("d2").close();boot()};
+$("del").onclick=async()=>{if(!confirm("Delete this permanently?"))return;const{error}=await sb.from(mode==="board"?"opportunities":"forms").delete().eq("id",cur.id);if(error){alert(error.message);return}$("d2").close();boot()};
 $("post").onclick=()=>openEditor({},"board");
 
 // ---- card actions, optional comment
 document.addEventListener("click",async e=>{const t=e.target.closest("[data-ed],[data-be],[data-sv],[data-cm]");if(!t)return;const d=t.dataset;
  if(d.ed)openEditor(forms.find(f=>f.id===d.ed),"edit");
  else if(d.be)openEditor(board.find(o=>o.id===d.be),"board");
- else if(d.sv){const o=board.find(x=>x.id===d.sv);const{id,posted_by,created_at,...c}=o;await sb.from("forms").insert({...c,status:STS[0]});t.textContent="Saved";boot()}
+ else if(d.sv){const o=board.find(x=>x.id===d.sv);const{id,posted_by,created_at,...c}=o;const{error}=await sb.from("forms").insert({...c,status:STS[0]});if(error){alert(error.message);return}t.textContent="Saved";boot()}
  else if(d.cm){const f=forms.find(x=>x.id===d.cm),box=$("ce-"+f.id);box.innerHTML=`<textarea rows="2" placeholder="Your note (optional)">${esc(f.comment||"")}</textarea><div class="row" style="margin-top:4px"><button class="p">Save comment</button><button>Cancel</button></div>`;
   const[sv,cn]=box.querySelectorAll("button");cn.onclick=()=>box.innerHTML="";sv.onclick=async()=>{await sb.from("forms").update({comment:box.querySelector("textarea").value.trim()||null}).eq("id",f.id);boot()}}});
 $("grid").onchange=async e=>{if(e.target.dataset.st){await sb.from("forms").update({status:e.target.value}).eq("id",e.target.dataset.st);boot()}};

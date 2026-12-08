@@ -16,12 +16,16 @@ Deno.serve(async (req) => {
 
   const { url, text, image, mediaType } = await req.json();
   let content = (text ?? "").toString().slice(0, 15000);
+  const key = Deno.env.get("GEMINI_API_KEY");
+  if (!key) return json({ error: "Server is missing GEMINI_API_KEY. Run: supabase secrets set GEMINI_API_KEY=..." }, 500);
 
-  if (url) {
+  if (url && !content) {
     let u: URL;
     try { u = new URL(url); } catch { return json({ error: "That is not a valid link." }, 400); }
     if (u.protocol !== "https:" || !OK_HOSTS.includes(u.hostname)) return json({ error: "Only Google Form links are supported." }, 400);
-    const r = await fetch(u.toString(), { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 FormFlow" } });
+    let r: Response;
+    try { r = await fetch(u.toString(), { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 FormFlow" } }); }
+    catch { return json({ error: "Could not open that link." }, 502); }
     const html = await r.text();
     if (new URL(r.url).hostname === "accounts.google.com" || !html.includes("FB_PUBLIC_LOAD_DATA_"))
       return json({ needs_login: true });
@@ -37,12 +41,19 @@ Use "" or [] when not stated. Never guess a date.${content ? "\n\n" + content : 
   const parts: unknown[] = [{ text: prompt }];
   if (image) parts.push({ inline_data: { mime_type: mediaType || "image/png", data: image } });
 
-  const ai = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent", {
+  // Gemini often answers 429 (rate limit) or 503 (busy) for a moment: retry a few times before giving up.
+  const callAI = () => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent", {
     method: "POST",
-    headers: { "x-goog-api-key": Deno.env.get("GEMINI_API_KEY")!, "content-type": "application/json" },
+    headers: { "x-goog-api-key": key, "content-type": "application/json" },
     body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json" } }),
   });
-  if (!ai.ok) return json({ error: "AI service failed. Try again in a minute." }, 502);
+  let ai = await callAI();
+  for (let i = 0; i < 3 && (ai.status === 429 || ai.status >= 500); i++) {
+    await new Promise((r) => setTimeout(r, 1500 * 2 ** i));
+    ai = await callAI();
+  }
+  if (ai.status === 429) return json({ error: "The AI is busy (too many requests). Wait a minute and try again, or paste fewer forms at once." }, 429);
+  if (!ai.ok) { console.error("Gemini", ai.status, await ai.text()); return json({ error: `AI service failed (${ai.status}). Try again in a minute.` }, 502); }
   const out = (await ai.json()).candidates?.[0]?.content?.parts?.[0]?.text ?? "";
   try { return json({ result: JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1)) }); }
   catch { return json({ error: "Could not read the details. Try pasting the text." }, 502); }
