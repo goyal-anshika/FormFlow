@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "FormFlow – Add this form",
+  "version": "1.0",
+  "description": "Send the form you have open to FormFlow. Works on any form, including ones that need sign-in.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "action": { "default_popup": "popup.html" },
+  "content_scripts": [{ "matches": ["https://YOUR-FORMFLOW-SITE.example/*"], "js": ["content.js"] }]
+}

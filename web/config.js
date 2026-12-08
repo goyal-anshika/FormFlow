@@ -1,0 +1,1 @@
+window.FF = { URL: "https://tkplejoysnbepvnrnpxv.supabase.co", KEY: "sb_publishable_Dve30gNHwL1QBUX5_LcmUw_Cy7TQQnF" };

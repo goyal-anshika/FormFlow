@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>FormFlow</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--ink:#1d2b64;--tx:#1b1f33;--mu:#646b86;--bg:#f3f5fa;--cd:#fff;--bd:#dde2ee;--hl:#ffd23f;--red:#c62828;--blu:#1565c0;--grn:#2e7d32;--pur:#6a1b9a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--bd);background:var(--cd);border-radius:6px;padding:7px 12px}
+button.p{background:var(--ink);color:#fff;border-color:var(--ink)}button.d{color:var(--red)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+input,select,textarea{width:100%;padding:8px 10px;border:1px solid var(--bd);border-radius:6px;background:#fff}
+label{display:block;font-size:13px;color:var(--mu);margin-bottom:3px}
+#auth{max-width:380px;margin:12vh auto;padding:24px;background:var(--cd);border:1px solid var(--bd);border-radius:10px}
+#auth h1{font-size:30px;color:var(--ink)}#auth p{color:var(--mu)}#auth button{width:100%;margin-top:8px}
+header{background:var(--ink);color:#fff;padding:12px 20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+header h1{font-size:22px}header button{background:transparent;color:#fff;border-color:#ffffff55}header .on{background:var(--hl);color:#1b1f33;border-color:var(--hl)}
+header .p{background:var(--hl);color:#1b1f33;border-color:var(--hl);font-weight:600}
+main{max-width:1080px;margin:0 auto;padding:16px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{background:var(--cd);border:1px solid var(--bd);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:7px}
+.card h3{font-size:17px}.mu{color:var(--mu);font-size:13px}.tag{font-size:12px;border:1px solid var(--bd);border-radius:99px;padding:1px 9px;color:var(--mu)}
+.due{font-weight:600;font-size:13px;background:linear-gradient(transparent 55%,var(--hl) 55%);align-self:flex-start;padding:0 3px}.due.late{background:none;color:var(--red)}.due.ok{background:none;color:var(--grn)}
+.cm{background:#eef1fa;border-radius:6px;padding:6px 9px;font-size:13px;white-space:pre-wrap}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cal .h{text-align:center;color:var(--mu);font-size:12px}
+.day{min-height:84px;background:var(--cd);border:1px solid var(--bd);border-radius:6px;padding:3px;overflow:hidden}.day.o{opacity:.45}.day.t{border:2px solid var(--ink)}.day i{font-style:normal;font-size:12px;color:var(--mu)}
+.ev{display:block;width:100%;text-align:left;font-size:11px;margin-top:2px;padding:1px 4px;border:0;border-radius:3px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl{background:var(--red)}.evn{background:var(--blu)}.bd{background:var(--pur)}
+dialog{width:min(640px,94vw);max-height:92vh;border:1px solid var(--bd);border-radius:10px;padding:18px}dialog::backdrop{background:#0007}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.f2 .w{grid-column:1/-1}@media(max-width:520px){.f2{grid-template-columns:1fr}.day{min-height:56px}}
+.note{background:#fff8dc;border:1px solid var(--hl);border-radius:6px;padding:8px 10px;margin-bottom:10px;font-size:13px}
+.chk{display:flex;gap:6px;margin:3px 0}.chk input[type=checkbox]{width:auto}
+[hidden]{display:none!important}.empty{text-align:center;color:var(--mu);padding:40px}
+</style></head><body>
+<section id="auth" hidden><h1>FormFlow</h1><p>Save every form, organize every opportunity, never miss a deadline.</p>
+<button class="p" data-p="google">Continue with Google</button><button data-p="azure">Continue with Microsoft</button>
+<p style="margin:14px 0 4px">Or use any email address</p><input id="em" type="email" placeholder="you@example.com" autocomplete="email"><button id="mail">Email me a login link</button><p id="ams" class="mu"></p></section>
+
+<div id="app" hidden>
+<header><h1>FormFlow</h1><div class="row"><button id="t-my" class="on">My forms</button><button id="t-cal">Calendar</button><button id="t-bd">College board</button><button id="t-ac">Account</button></div>
+<div class="row"><button id="ics">Export .ics</button><button class="p" id="add">+ Add form</button></div></header>
+<main>
+<section id="v-my"><div class="row" style="margin-bottom:12px"><input id="q" placeholder="Search forms…" style="flex:2 1 200px"><select id="fs" style="flex:1 1 150px"></select></div><div class="grid" id="grid"></div></section>
+<section id="v-cal" hidden><div class="row" style="justify-content:space-between;margin-bottom:8px"><button id="pm">‹</button><b id="mt"></b><button id="nm">›</button></div><div class="cal" id="cal"></div>
+<p class="mu"><span style="color:var(--red)">■</span> Deadline &nbsp;<span style="color:var(--blu)">■</span> Event or interview &nbsp;<span style="color:var(--pur)">■</span> College board</p></section>
+<section id="v-bd" hidden><div class="row" style="margin-bottom:12px"><button class="p" id="post" hidden>Post opportunity</button></div><div class="grid" id="bgrid"></div></section>
+<section id="v-ac" hidden><div class="card" style="max-width:480px"><h3>Your account</h3><div id="ids" class="mu"></div><p class="mu">One profile can hold several IDs. Link another one and all your forms stay together.</p>
+<button data-l="google">Link a Google ID</button><button data-l="azure">Link a Microsoft ID</button><button id="out">Log out</button><p id="acs" class="mu"></p></div></section>
+</main></div>
+
+<dialog id="d1"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2>Add a form</h2><button class="x">✕</button></div>
+<label>Google Form link</label><input id="a-url" placeholder="https://forms.gle/…">
+<p class="mu">Can’t use a link? Paste the form text or upload a screenshot instead.</p>
+<textarea id="a-tx" rows="3" placeholder="Paste form description or message…"></textarea><div style="margin:6px 0"><input type="file" id="a-im" accept="image/*"></div>
+<p id="a-st" class="mu"></p><button class="p" id="a-go">Extract details</button></dialog>
+
+<dialog id="d2"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 id="d2t">Review details</h2><button class="x">✕</button></div>
+<div class="note" id="d2n">Check every detail. Nothing is saved until you confirm.</div>
+<div class="f2"><div class="w"><label>Title *</label><input id="f-ti"></div><div class="w"><label>Form link</label><input id="f-li"></div>
+<div><label>Organization</label><input id="f-or"></div><div><label>Category</label><select id="f-ca"></select></div>
+<div><label>Application deadline</label><input type="date" id="f-dl"></div><div><label>Event or interview date</label><input type="date" id="f-ev"></div>
+<div id="g-st"><label>Status</label><select id="f-st"></select></div><div id="g-rm"><label>Remind me</label><select id="f-rm"><option value="0">No reminder</option><option value="1">1 day before</option><option value="3">3 days before</option><option value="7">1 week before</option></select></div>
+<div class="w"><label>Eligibility</label><textarea id="f-el" rows="2"></textarea></div>
+<div class="w"><label>Required documents</label><div id="docs"></div><button id="adoc">+ Add document</button></div></div>
+<div class="row" style="margin-top:14px;justify-content:space-between"><button id="del" class="d" hidden>Delete</button><span></span><div class="row"><button class="x">Cancel</button><button class="p" id="ok">Confirm and save</button></div></div></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+const CATS=["Internship","Hackathon","Workshop","College event","Placement","Scholarship","Other"],STS=["Not started","In progress","Submitted","Confirmation received","Rejected"];
+const $=i=>document.getElementById(i),sb=supabase.createClient(FF.URL,FF.KEY);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let me=null,prof=null,forms=[],board=[],cur=null,mode="review",docs=[],pend=null,cm=new Date(),booted=false;cm.setDate(1);
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`,today=()=>iso(new Date());
+const days=s=>Math.round((new Date(s+"T00:00")-new Date(today()+"T00:00"))/864e5),fmt=s=>s?new Date(s+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"";
+const done=f=>["Submitted","Confirmation received","Rejected"].includes(f.status);
+const fill=(el,a,all)=>el.innerHTML=(all?`<option value="">${all}</option>`:"")+a.map(x=>`<option>${x}</option>`).join("");
+fill($("f-ca"),CATS);fill($("f-st"),STS);fill($("fs"),STS,"All statuses");
+
+// ---- auth
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>sb.auth.signInWithOAuth({provider:b.dataset.p,options:{redirectTo:location.origin+location.pathname,scopes:b.dataset.p==="azure"?"email":undefined}}));
+$("mail").onclick=async()=>{const{error}=await sb.auth.signInWithOtp({email:$("em").value,options:{emailRedirectTo:location.origin+location.pathname}});$("ams").textContent=error?error.message:"Check your inbox for the login link."};
+document.querySelectorAll("[data-l]").forEach(b=>b.onclick=async()=>{const{error}=await sb.auth.linkIdentity({provider:b.dataset.l,options:{redirectTo:location.origin+location.pathname}});if(error)$("acs").textContent=error.message});
+$("out").onclick=()=>sb.auth.signOut();
+sb.auth.onAuthStateChange((_e,s)=>{me=s?.user||null;boot()});
+window.addEventListener("message",e=>{if(e.origin===location.origin&&e.data?.type==="formflow-ext"){pend=e.data.payload;if(booted)runPending()}});
+async function boot(){$("auth").hidden=!!me;$("app").hidden=!me;if(!me){booted=false;return}
+ const[{data:p},{data:f},{data:b}]=await Promise.all([sb.from("profiles").select("*").maybeSingle(),sb.from("forms").select("*"),sb.from("opportunities").select("*")]);
+ prof=p;forms=f||[];board=b||[];booted=true;$("post").hidden=prof?.role!=="admin";
+ $("ids").innerHTML=(me.identities||[]).map(i=>`• ${esc(i.provider)}: ${esc(i.identity_data?.email||"")}`).join("<br>");render();runPending()}
+function runPending(){if(pend){const p=pend;pend=null;extract({url:p.url,text:p.text})}}
+
+// ---- views
+function dueTxt(f){if(!f.deadline)return"";const d=days(f.deadline);
+ if(done(f))return`<span class="due ok">Deadline ${fmt(f.deadline)}</span>`;
+ if(d<0)return`<span class="due late">Overdue by ${-d} day${d==-1?"":"s"}</span>`;
+ return`<span class="due">${d==0?"Due today":`Due in ${d} day${d==1?"":"s"}`} · ${fmt(f.deadline)}</span>`}
+const linkBtn=f=>/^https:\/\//.test(f.link||"")?`<a href="${esc(f.link)}" target="_blank" rel="noopener"><button>Open form</button></a>`:"";
+function render(){const q=$("q").value.toLowerCase(),s=$("fs").value;
+ const l=forms.filter(f=>(!s||f.status===s)&&(!q||[f.title,f.org,f.comment,f.eligibility].join(" ").toLowerCase().includes(q))).sort((a,b)=>done(a)-done(b)||(a.deadline||"9").localeCompare(b.deadline||"9"));
+ $("grid").innerHTML=l.length?l.map(f=>{const dc=f.docs||[];return`<div class="card"><div class="row" style="justify-content:space-between"><span class="tag">${esc(f.category)}</span><span class="mu">${esc(f.org)}</span></div><h3>${esc(f.title)}</h3>${dueTxt(f)}${f.event_date?`<span class="mu">Event: ${fmt(f.event_date)}</span>`:""}
+ ${dc.length?`<span class="mu">Documents ready: ${dc.filter(x=>x.d).length}/${dc.length}</span>`:""}
+ <select data-st="${f.id}">${STS.map(t=>`<option${t===f.status?" selected":""}>${t}</option>`).join("")}</select>
+ ${f.comment?`<div class="cm">${esc(f.comment)}</div>`:""}<div id="ce-${f.id}"></div>
+ <div class="row">${linkBtn(f)}<button data-ed="${f.id}">Edit</button><button data-cm="${f.id}">${f.comment?"Edit comment":"Add comment"}</button></div></div>`}).join(""):`<div class="empty" style="grid-column:1/-1">No forms yet. Click “Add form” and paste a Google Form link.</div>`;
+ $("bgrid").innerHTML=board.length?board.map(o=>`<div class="card"><div class="row" style="justify-content:space-between"><span class="tag">${esc(o.category)}</span><span class="mu">${esc(o.org)}</span></div><h3>${esc(o.title)}</h3>${dueTxt(o)}${o.event_date?`<span class="mu">Event: ${fmt(o.event_date)}</span>`:""}<span class="mu">${esc(o.eligibility)}</span>
+ <div class="row">${linkBtn(o)}<button data-sv="${o.id}">Save to my list</button>${prof?.role==="admin"?`<button data-be="${o.id}">Edit</button>`:""}</div></div>`).join(""):`<div class="empty" style="grid-column:1/-1">Nothing posted by your college yet.</div>`;
+ renderCal()}
+function renderCal(){const y=cm.getFullYear(),m=cm.getMonth(),fi=new Date(y,m,1).getDay();$("mt").textContent=cm.toLocaleDateString("en-IN",{month:"long",year:"numeric"});
+ let h=["S","M","T","W","T","F","S"].map(d=>`<div class="h">${d}</div>`).join("");
+ for(let k=0;k<42;k++){const d=new Date(y,m,1-fi+k),s=iso(d),ev=[];
+  forms.forEach(f=>{if(f.deadline===s)ev.push(`<button class="ev dl" data-ed="${f.id}">Deadline: ${esc(f.title)}</button>`);if(f.event_date===s)ev.push(`<button class="ev evn" data-ed="${f.id}">${esc(f.title)}</button>`)});
+  board.forEach(o=>{if(o.deadline===s)ev.push(`<button class="ev bd" data-be="${o.id}">Board: ${esc(o.title)}</button>`)});
+  h+=`<div class="day${d.getMonth()!==m?" o":""}${s===today()?" t":""}"><i>${d.getDate()}</i>${ev.join("")}</div>`}
+ $("cal").innerHTML=h}
+["my","cal","bd","ac"].forEach(t=>$("t-"+t).onclick=()=>{["my","cal","bd","ac"].forEach(u=>{$("v-"+u).hidden=u!==t;$("t-"+u).classList.toggle("on",u===t)})});
+$("q").oninput=$("fs").oninput=render;$("pm").onclick=()=>{cm.setMonth(cm.getMonth()-1);renderCal()};$("nm").onclick=()=>{cm.setMonth(cm.getMonth()+1);renderCal()};
+document.querySelectorAll(".x").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+
+// ---- add: extract, then review
+$("add").onclick=()=>{$("a-st").textContent="";$("d1").showModal()};
+const b64=f=>new Promise(r=>{const x=new FileReader();x.onload=()=>r(x.result.split(",")[1]);x.readAsDataURL(f)});
+$("a-go").onclick=async()=>{const url=$("a-url").value.trim(),text=$("a-tx").value.trim(),im=$("a-im").files[0];
+ if(!url&&!text&&!im){$("a-st").textContent="Add a link, some text or a screenshot.";return}
+ const body={url,text};if(im){body.image=await b64(im);body.mediaType=im.type}await extract(body)};
+async function extract(body){$("d1").open||$("d1").showModal();$("a-st").textContent="Reading the form…";$("a-go").disabled=true;
+ const{data,error}=await sb.functions.invoke("extract",{body});$("a-go").disabled=false;
+ if(error||data?.error){$("a-st").textContent=data?.error||"Something went wrong. Try again.";return}
+ if(data.needs_login){$("a-st").textContent="This form needs sign-in, so a link can’t be read. Use the FormFlow browser extension on the form page, or paste its text or upload a screenshot.";return}
+ const r=data.result;$("d1").close();openEditor({title:r.title,org:r.organization,category:r.category,link:body.url||"",deadline:r.deadline,event_date:r.eventDate,eligibility:r.eligibility,docs:(r.documents||[]).map(t=>({t,d:false}))},"review")}
+
+// ---- editor (review for new, edit for saved, board for admins)
+function openEditor(o,m){cur=o;mode=m;docs=(o.docs||[]).map(d=>({...d}));
+ $("d2t").textContent=m==="review"?"Review details":m==="board"?"College board post":"Edit form";$("d2n").hidden=m!=="review";$("ok").textContent=m==="review"?"Confirm and save":"Save";
+ $("g-st").hidden=$("g-rm").hidden=m==="board";$("del").hidden=!(o.id);
+ $("f-ti").value=o.title||"";$("f-li").value=o.link||"";$("f-or").value=o.org||"";$("f-ca").value=CATS.includes(o.category)?o.category:"Other";
+ $("f-dl").value=o.deadline||"";$("f-ev").value=o.event_date||"";$("f-st").value=o.status||STS[0];$("f-rm").value=o.reminder||0;$("f-el").value=o.eligibility||"";rdocs();$("d2").showModal()}
+function rdocs(){$("docs").innerHTML=docs.map((d,k)=>`<div class="chk"><input type="checkbox" data-dc="${k}"${d.d?" checked":""} aria-label="Ready"><input data-dt="${k}" value="${esc(d.t)}"><button data-dx="${k}">✕</button></div>`).join("")}
+$("adoc").onclick=()=>{docs.push({t:"",d:false});rdocs()};
+$("docs").oninput=e=>{const t=e.target;if(t.dataset.dt!=null)docs[t.dataset.dt].t=t.value;if(t.dataset.dc!=null)docs[t.dataset.dc].d=t.checked};
+$("docs").onclick=e=>{const k=e.target.dataset.dx;if(k!=null){docs.splice(k,1);rdocs()}};
+$("ok").onclick=async()=>{const title=$("f-ti").value.trim();if(!title){$("f-ti").focus();return}
+ const row={title,link:$("f-li").value.trim()||null,org:$("f-or").value.trim(),category:$("f-ca").value,deadline:$("f-dl").value||null,event_date:$("f-ev").value||null,eligibility:$("f-el").value.trim(),docs:docs.filter(d=>d.t.trim())};
+ const tbl=mode==="board"?"opportunities":"forms";if(mode!=="board"){row.status=$("f-st").value;row.reminder=+$("f-rm").value}
+ const q=cur.id?sb.from(tbl).update(row).eq("id",cur.id):sb.from(tbl).insert(row);const{error}=await q;
+ if(error){alert(error.message);return}$("d2").close();boot()};
+$("del").onclick=async()=>{if(!confirm("Delete this permanently?"))return;await sb.from(mode==="board"?"opportunities":"forms").delete().eq("id",cur.id);$("d2").close();boot()};
+$("post").onclick=()=>openEditor({},"board");
+
+// ---- card actions, optional comment
+document.addEventListener("click",async e=>{const t=e.target.closest("[data-ed],[data-be],[data-sv],[data-cm]");if(!t)return;const d=t.dataset;
+ if(d.ed)openEditor(forms.find(f=>f.id===d.ed),"edit");
+ else if(d.be)openEditor(board.find(o=>o.id===d.be),"board");
+ else if(d.sv){const o=board.find(x=>x.id===d.sv);const{id,posted_by,created_at,...c}=o;await sb.from("forms").insert({...c,status:STS[0]});t.textContent="Saved";boot()}
+ else if(d.cm){const f=forms.find(x=>x.id===d.cm),box=$("ce-"+f.id);box.innerHTML=`<textarea rows="2" placeholder="Your note (optional)">${esc(f.comment||"")}</textarea><div class="row" style="margin-top:4px"><button class="p">Save comment</button><button>Cancel</button></div>`;
+  const[sv,cn]=box.querySelectorAll("button");cn.onclick=()=>box.innerHTML="";sv.onclick=async()=>{await sb.from("forms").update({comment:box.querySelector("textarea").value.trim()||null}).eq("id",f.id);boot()}}});
+$("grid").onchange=async e=>{if(e.target.dataset.st){await sb.from("forms").update({status:e.target.value}).eq("id",e.target.dataset.st);boot()}};
+
+// ---- calendar export
+$("ics").onclick=()=>{const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//FormFlow//EN"],nx=s=>iso(new Date(new Date(s+"T00:00").getTime()+864e5)).replace(/-/g,"");
+ const add=(f,s,p)=>{const a=s.replace(/-/g,"");L.push("BEGIN:VEVENT",`UID:${f.id}-${p}@formflow`,`DTSTAMP:${a}T000000Z`,`DTSTART;VALUE=DATE:${a}`,`DTEND;VALUE=DATE:${nx(s)}`,`SUMMARY:${p==="dl"?"Deadline: ":""}${f.title.replace(/[,;\n]/g," ")}`,`DESCRIPTION:${f.link||""}`);
+  if(p==="dl"&&f.reminder)L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:FormFlow",`TRIGGER:-P${f.reminder}D`,"END:VALARM");L.push("END:VEVENT")};
+ forms.forEach(f=>{if(f.deadline)add(f,f.deadline,"dl");if(f.event_date)add(f,f.event_date,"ev")});L.push("END:VCALENDAR");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([L.join("\r\n")],{type:"text/calendar"}));a.download="formflow.ics";a.click()};
+</script></body></html>
