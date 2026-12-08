@@ -41,16 +41,24 @@ Use "" or [] when not stated. Never guess a date.${content ? "\n\n" + content : 
   const parts: unknown[] = [{ text: prompt }];
   if (image) parts.push({ inline_data: { mime_type: mediaType || "image/png", data: image } });
 
-  // Gemini often answers 429 (rate limit) or 503 (busy) for a moment: retry a few times before giving up.
-  const callAI = () => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent", {
+  // Gemini often answers 429 (rate limit) or 503 (overloaded). Try the main model, then the lighter one,
+  // each with a time limit, so a busy model can't leave the student waiting forever.
+  const MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"];
+  const callAI = (model: string) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
     headers: { "x-goog-api-key": key, "content-type": "application/json" },
     body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json" } }),
-  });
-  let ai = await callAI();
-  for (let i = 0; i < 3 && (ai.status === 429 || ai.status >= 500); i++) {
-    await new Promise((r) => setTimeout(r, 1500 * 2 ** i));
-    ai = await callAI();
+    signal: AbortSignal.timeout(20000),
+  }).catch(() => new Response("timeout", { status: 504 }));
+  let ai = new Response("", { status: 503 });
+  for (const model of MODELS) {
+    for (let i = 0; i < 2; i++) {
+      ai = await callAI(model);
+      if (ai.ok || (ai.status !== 429 && ai.status < 500)) break;
+      console.error("Gemini", model, ai.status);
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    if (ai.ok || (ai.status !== 429 && ai.status < 500)) break;
   }
   if (ai.status === 429) return json({ error: "The AI is busy (too many requests). Wait a minute and try again, or paste fewer forms at once." }, 429);
   if (!ai.ok) { console.error("Gemini", ai.status, await ai.text()); return json({ error: `AI service failed (${ai.status}). Try again in a minute.` }, 502); }
